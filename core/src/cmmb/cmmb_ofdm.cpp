@@ -57,20 +57,6 @@ constexpr int kTdTaps = 0;
 // How many samples before the end of a slot the buffer is cut (see the end of FrontEnd::process).
 constexpr int kSlotMargin = 96;
 
-// The scratch of the transform: one pair of split buffers per thread, so that two threads may use the
-// same Fft object. The tables themselves are shared and read only.
-struct FftScratch {
-    std::vector<float> re, im;
-};
-FftScratch& fftScratch() {
-    static thread_local FftScratch s;
-    if (s.re.size() != (size_t)kFftSize) {
-        s.re.resize((size_t)kFftSize);
-        s.im.resize((size_t)kFftSize);
-    }
-    return s;
-}
-
 // The complex multiply without the NaN check of std::complex (the compiler does not always drop it).
 inline cf32 mul(cf32 a, cf32 b) {
     return cf32(a.real() * b.real() - a.imag() * b.imag(), a.real() * b.imag() + a.imag() * b.real());
@@ -87,7 +73,7 @@ struct CarrierNoise {
     std::vector<float> scale;   // the multiplier of the soft bits of every carrier
 };
 CarrierNoise& carrierNoise() {
-    static thread_local CarrierNoise s;
+    static CarrierNoise s;   // not thread_local: MinGW's emulated TLS is the suspect of the Windows crash
     return s;
 }
 
@@ -125,9 +111,10 @@ namespace {
 
 // The transform itself. The inverse uses the conjugated twiddles and is scaled by 1/n afterwards.
 void fftRun(const FftData& d, const cf32* in, cf32* out, bool inverse) {
-    FftScratch& s = fftScratch();
-    float* __restrict re = s.re.data();
-    float* __restrict im = s.im.data();
+    // the split buffers live on the stack (2 x 16 KiB), so that two threads may share one Fft object
+    float reBuf[kFftSize], imBuf[kFftSize];
+    float* __restrict re = reBuf;
+    float* __restrict im = imBuf;
     const int n = d.n;
     for (int i = 0; i < n; i++) {
         const int r = d.rev[(size_t)i];
