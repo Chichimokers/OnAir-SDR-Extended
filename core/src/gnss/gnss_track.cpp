@@ -168,10 +168,10 @@ void GnssTracker::epoch(const GnssBand& band, int N, double startIdx) {
     }
 
     // A channel that locked on noise (a false acquisition at a low C/N0: the M2M4 estimate of pure noise is near 25 dB-Hz, so it can pass the pull-in test)
-    // never decodes anything and its C/N0 wanders above 17 dB now and then, so the fade test below never fires. Ten seconds without one good frame at
+    // never decodes anything and its C/N0 wanders above 17 dB now and then, so the fade test below never fires. Five seconds without one good frame at
     // under 26 dB-Hz: let the receiver acquire the satellite again.
-    if (cnInit_ >= 50 && !lost_ && ecount_ > 10000 && framesOk_ == 0 && cn0Db_ < 26.0) {
-        lost_ = true; lostWhy_ = "no message in 10 s at under 26 dB-Hz (locked on noise)";
+    if (cnInit_ >= 50 && !lost_ && ecount_ > 5000 && framesOk_ == 0 && cn0Db_ < 26.0) {
+        lost_ = true; lostWhy_ = "no message in 5 s at under 26 dB-Hz (locked on noise)";
     }
 
     // ---- loops
