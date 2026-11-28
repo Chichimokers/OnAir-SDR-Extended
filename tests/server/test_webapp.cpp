@@ -346,6 +346,7 @@ int main() {
         for (int i = 0; i < n; i++) {
             const webschema::WebModeRow& m = rows[i];
             if (m.family == 999 || m.family >= 19999) continue;   // Plugins and Mode Builder are not receivers
+            fprintf(stderr, "webapp: mode %d/%d family %d %s\n", i, n, m.family, m.name); fflush(stderr);   // where a crash happens
             std::this_thread::sleep_for(std::chrono::milliseconds(40));   // two requests per mode: stay under the API's per-address rate
             lan.timeoutMs = 20000;   // a big receiver (X-band) takes seconds to set up while the host's lock is held
             r = lan.post("mode", "{\"family\":" + std::to_string(m.family) + ",\"sub\":\"" + m.sub + "\"}");
