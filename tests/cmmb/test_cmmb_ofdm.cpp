@@ -130,6 +130,7 @@ std::vector<cf32> buildSlot(const SlotData& d, Fft& fft) {
         for (int i = 160; i <= 255; i++) X[(size_t)i] = cf32(bits[(size_t)(i - 65)] ? -1.f : 1.f, 0.f);
         addSegment(slot, 0, idft(X, g.txidIdft), g.txidCp);
     }
+    fprintf(stderr, "TRACE sync-gen\n"); fflush(stderr);
     // the sync: the 2048 point inverse transform of X_b, twice (4.3.2.2)
     {
         const std::vector<int8_t>& chips = syncSequence();
@@ -140,6 +141,7 @@ std::vector<cf32> buildSlot(const SlotData& d, Fft& fft) {
         for (int i = 0; i < g.syncBody; i++) body[(size_t)i] = w[(size_t)(i % g.syncIdft)];
         addSegment(slot, 384, body, 0);
     }
+    fprintf(stderr, "TRACE ofdm-gen\n"); fflush(stderr);
     // the 53 OFDM symbols: the inverse transform of the scrambled carriers (5.7)
     {
         const std::vector<cf32>& pc = scramblerSequence(0);
@@ -182,6 +184,7 @@ void impair(std::vector<cf32>& x, double cfoHz, double rate, int timing) {
 int main() {
     const Geometry& g = geometry();
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- the transform
     {
         Fft fft;
@@ -213,6 +216,7 @@ int main() {
         CHECK(other < 1e-2, "the tone spread over the other bins (%.3g)", other);
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- the carrier map (5.7, (19))
     {
         int used = 0;
@@ -230,6 +234,7 @@ int main() {
         CHECK(carrierBin(-1) == -1 && carrierBin(g.validCarriers) == -1, "the range of carrierBin is not checked");
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- the soft demapper (5.4)
     {
         for (Modulation mod : {Modulation::Bpsk, Modulation::Qpsk, Modulation::Qam16}) {
@@ -261,11 +266,13 @@ int main() {
         }
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- the slot and the beacon
     Fft fft;
     const SlotData data = makeCarriers();
     const std::vector<cf32> slot = buildSlot(data, fft);
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- the body of symbol 0 as it sits in the slot (the slot builder against the geometry)
     {
         const std::vector<cf32>& pc = scramblerSequence(0);
@@ -280,6 +287,7 @@ int main() {
         CHECK(worst < 1e-3, "the body of symbol 0 does not match the carriers (worst %.3g)", worst);
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- the sync (4.3.2.2)
     {
         Sync sync;
@@ -313,6 +321,7 @@ int main() {
         }
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- the front end: the channel rate, the rate of a radio and a carrier offset whose peak of the
     // beacon correlation falls on the left of the coarse point (the fine search has to correct it)
     for (int pass = 0; pass < 3; pass++) {

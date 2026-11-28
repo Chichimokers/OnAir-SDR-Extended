@@ -40,6 +40,7 @@ static void expectGood(const char* name, const kit::Result& r, double minFractio
 int main(int argc, char** argv) {
     if (argc > 1) { only = argv[1]; }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- the plain case: QPSK, rate 1/2, RS(240,224), 40 dB
     CASE("QPSK 40 dB") {
         kit::Scenario o;
@@ -53,6 +54,7 @@ int main(int argc, char** argv) {
         CHECK(r.tel.packets > 6000, "%llu packets", (unsigned long long)r.tel.packets);
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- a lower signal: the soft bits still decode
     CASE("QPSK 25 dB") {
         kit::Scenario o;
@@ -70,6 +72,7 @@ int main(int argc, char** argv) {
         expectGood("QPSK 1/2 RS(240,224), 20 dB", r, 0.9, 0.6);
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- an echo channel
     CASE("QPSK echo") {
         kit::Scenario o;
@@ -80,6 +83,7 @@ int main(int argc, char** argv) {
         expectGood("QPSK 1/2 RS(240,224), 30 dB, echo 6 dB at +60", r, 0.9, 0.6);
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- a carrier offset
     CASE("QPSK cfo") {
         kit::Scenario o;
@@ -90,6 +94,7 @@ int main(int argc, char** argv) {
         expectGood("QPSK 1/2, 30 dB, cfo 3 kHz", r, 0.9, 0.8);
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- odd chunk sizes and 8 bit samples
     CASE("QPSK odd chunks") {
         kit::Scenario o;
@@ -100,6 +105,7 @@ int main(int argc, char** argv) {
         expectGood("QPSK 1/2, 30 dB, odd chunk sizes, 8 bit", r, 0.9, 0.8);
     }
 
+    fprintf(stderr, "TRACE %d\n", __LINE__); fflush(stderr);
     // ---- no signal: nothing comes out and the receiver stays unlocked
     CASE("noise only") {
         kit::Scenario o;
