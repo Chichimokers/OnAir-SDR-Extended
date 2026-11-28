@@ -255,7 +255,7 @@ int main() {
     // clipped by the channel filter): the channel opens, stays open for the whole transmission, and is the one that plays
     {
         const double c614 = 160.55e6, fs = kFs;
-        const size_t n = (size_t)(4.0 * fs);
+        const size_t n = (size_t)(10.0 * fs);
         std::vector<cf32> y(n);
         std::mt19937 rng(11);
         std::normal_distribution<float> g(0.f, 0.02f);
