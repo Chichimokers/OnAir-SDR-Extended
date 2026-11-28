@@ -20,6 +20,7 @@ namespace dect2::cmmb {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+#define TR(n) do { static int c_ = 0; if (c_++ < 3) { fprintf(stderr, "LIB %d\n", (n)); fflush(stderr); } } while (0)
 constexpr int kFftSize = 4096;      // the transform of 5.7
 constexpr int kSyncLen = 2048;      // the sync waveform: the 2048 point IFFT of X_b (4.3.2.2)
 constexpr int kSyncShort = 256;     // the short reference of the coarse search
@@ -455,7 +456,10 @@ void deRotateSlot(FrontEndState& st, int slotStart, size_t len, double cfoHz) {
     const cf32 step((float)std::cos(dw), (float)std::sin(dw));
     const double ph0 = -2.0 * kPi * cfoHz * (double)st.base / kChannelRate;
     cf32 rot((float)std::cos(ph0), (float)std::sin(ph0));
-    for (size_t j = (size_t)slotStart; j < need; j++) {
+    // the buffer holds the slot but not always the 4096 samples after it: read only what is there
+    // (the rest of st.rot stays zero), or the loop reads past the end of the heap block
+    const size_t stop = std::min(need, st.buf.size());
+    for (size_t j = (size_t)slotStart; j < stop; j++) {
         st.rot[j] = mul(st.buf[j], rot);
         rot = mul(rot, step);
         if ((j & 1023) == 1023) rot /= std::abs(rot);
@@ -531,7 +535,9 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
     if (!state_) return;
     FrontEndState& st = *state_;
     if (!st.rsOk || !count || !samples) return;
+    TR(9001);
     st.rs.process(samples, count, st.buf);
+    TR(9002);
 
     const Geometry& g = geometry();
     const size_t slotLen = (size_t)g.slotSamples;
@@ -548,6 +554,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
         return;
     }
     if (slotStart < 0 || (size_t)slotStart + slotLen > st.buf.size()) return;   // the slot is not complete yet
+    TR(9003);
     st.cfoHz = cfoHz;
 
     // The clock of the radio is not exact: the slot moves in the stream from one slot to the next. The
@@ -560,6 +567,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
     }
     st.lastSync = syncAbs;
 
+    TR(563);
     // ---- the carriers of the slot
     const int V = g.validCarriers;
     const int N = g.symbols;
@@ -567,6 +575,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
     symbols.assign((size_t)N * (size_t)V, cf32(0, 0));
     pilotBits.assign(16, 0);
 
+    TR(570);
     // ---- the tooth of the comb of the sync.
     // The sync is 2048 periodic, so its correlation has a tooth every fs/2048 and the search can land
     // on the wrong one. The demodulation needs the right tooth: a residual offset of a whole tooth
@@ -594,6 +603,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
         }
     }
 
+    TR(597);
     // ---- the turn of every symbol, and the carrier offset they give.
     //
     // The scattered pilots carry 1+0j, so their descrambled value is the channel times the phase of the
@@ -613,7 +623,9 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
     double advanceDeg = 0.0;
     for (int pass = 0; pass < 3; pass++) {
         // the slot is demodulated with the offset of this pass
+        TR(9004);
         deRotateSlot(st, slotStart, slotLen, cfoFinal);
+        TR(9005);
         for (int s = 0; s < N; s++) {
             const int bodyAt = slotStart + g.firstSymbol + g.ofdmGi + g.ofdmCp + g.ofdmStep * s;
             if (bodyAt + kFftSize > (int)st.rot.size()) break;
@@ -651,6 +663,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
         cfoFinal += corr;
     }
 
+    TR(654);
     // ---- the channel of the slot: the scattered pilots with the turn of the symbol taken off,
     // averaged over the symbols of the slot. The turn of a symbol is the phase of the carrier offset
     // at the position of the symbol, so only its change from one symbol to the next (the carrier
@@ -705,6 +718,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
             }
         }
     }
+    TR(708);
     // ---- the channel in the time domain.
     //
     // The pilots are every fourth carrier, so what is known between them is an interpolation, and an
@@ -764,6 +778,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
         }
     }
 
+    TR(767);
     // ---- the noise of the equalised carriers, carrier by carrier.
     //
     // The noise of the receiver is the same on every carrier, but the noise of an equalised carrier is
@@ -832,6 +847,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
     }
 
 
+    TR(835);
     // ---- the transmission indication information (5.5.1, Table 6): sixteen bits, four pilots each.
     // The scattered pilots carry 1+0j, so their value is the channel: the pilots are derotated with it
     // before their sign is read. The gain is taken from the scattered pilots of the same symbol, so
@@ -921,6 +937,7 @@ void FrontEnd::process(const cf32* samples, size_t count, std::vector<cf32>& sym
         }
     }
 
+    TR(924);
     // ---- the buffer: the slot is done with
     // The next beacon is found a little earlier or later than the nominal slot length from this one
     // (the peak of the correlation moves by a few samples with the channel: an echo shifts it). The
