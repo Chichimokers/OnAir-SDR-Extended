@@ -211,7 +211,7 @@ void GnssReceiver::Impl::runAuxAcq(double seconds, double signalNow) {
 }
 
 // SBAS: as the QZSS search, but the periods are added by power (a message symbol lasts 2 ms, so a coherent 2 ms pair is cancelled by a symbol edge
-// half of the time), over a longer integration, which also keeps a noise peak out: a hit has to stand out of the whole grid of a long sum.
+// half of the time), over 16, 32 and 64 ms in turn (the weak ones in the long rounds), which also keeps a noise peak out: a hit has to stand out of the whole grid of a long sum.
 void GnssReceiver::Impl::runSbasAcq(double seconds, double signalNow) {
     if (!gpsLocked() || !(gpsMaskNow & gnssSystemBit(GnssSbas))) return;
     const uint32_t r = sbasAcq.rounds();
@@ -224,8 +224,8 @@ void GnssReceiver::Impl::runSbasAcq(double seconds, double signalNow) {
         sbasRoundHits = 0;
     }
     if (signalNow < sbasIdleUntil) return;
-    sbasAcq.setPlan(gpsAcq.windowCenterHz(), gpsAcq.windowHalfHz(), r % 2 == 1 ? 2 * kShortMs : kShortMs);
-    sbasCredit = std::min(sbasCredit + seconds * 1000.0 * (double)acqRate.load() / 2.0, 300.0);
+    sbasAcq.setPlan(gpsAcq.windowCenterHz(), gpsAcq.windowHalfHz(), r % 3 == 2 ? kLongMs : r % 3 == 1 ? 2 * kShortMs : kShortMs);
+    sbasCredit = std::min(sbasCredit + seconds * 1000.0 * (double)acqRate.load() / 2.0, 600.0);
     if (sbasCredit < 8) return;
     std::vector<GnssAcqHit> hits;
     const int used = sbasAcq.work(gpsBand, (int)sbasCredit, [this](int p) { return tracked(p); }, hits);
