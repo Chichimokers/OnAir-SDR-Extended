@@ -314,6 +314,34 @@ static void testCp16Plus() {
     }
 }
 
+// The transmitter as the app runs it: its default parameters, its own rate (2 Msps), the text once, and the receiver tuned tuneOffsetHz above
+// the dial (as the app tunes it), so the dial sits at -tuneOffsetHz in the samples. The text has to come out of this path too.
+static void testAppPath() {
+    TxRequest r;
+    r.text = "CQ DE BG1";
+    r.loop = false;
+    const double rate = 2000000;
+    std::string err;
+    auto g = makeCp16TxGenerator(r, rate, err);
+    CHECK(g != nullptr, "app path tx: %s", err.c_str());
+    if (!g) return;
+    Cp16Receiver rx;
+    rx.configure(rate);
+    rx.setSignalOffset(-cp16Tuning().tuneOffsetHz);
+    std::vector<cf32> buf(200000);
+    int blocks = 0;
+    while (!g->finished() && blocks < 400) { g->generate(buf.data(), buf.size()); rx.feed(buf.data(), buf.size()); blocks++; }
+    CHECK(g->finished(), "app path tx: the message does not end");
+    std::fill(buf.begin(), buf.end(), cf32(0, 0));
+    for (int k = 0; k < 120; k++) rx.feed(buf.data(), buf.size());
+    Cp16Telemetry tel;
+    rx.telemetry(tel, 0);
+    const double fr = readFraction(cp16::textCells(r.text), tel.text);
+    std::printf("app path: %.1f s, state %d, read \"%s\" (%.0f %%)\n", blocks * 0.1, tel.state, tel.text.c_str(), 100 * fr);
+    CHECK(tel.state == 2, "app path: rows not found (state %d)", tel.state);
+    CHECK(fr >= 0.9, "app path: read %.0f %%", 100 * fr);
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);   // a crash keeps the lines before it
     const bool longRun = std::getenv("ONAIR_TEST_LONG") != nullptr;
@@ -346,6 +374,7 @@ int main() {
     for (const Case& c : cases) runCase(c, true);
     testNoise();
     testTx();
+    testAppPath();
     testCp16Plus();
     if (const char* crac = std::getenv("ONAIR_CP16_CRAC_WAV")) {
         const Cp16Telemetry t = runWav(crac, 8);
