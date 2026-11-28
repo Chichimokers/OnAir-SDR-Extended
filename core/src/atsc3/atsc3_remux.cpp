@@ -804,17 +804,24 @@ void Atsc3Remux::retireComponents() {
         std::lock_guard<std::mutex> lk(p_->mu);
         for (auto& c : p_->comps) cs.push_back(c.second.get());
     }
-    std::vector<Impl::Comp*> joinList;
     for (Impl::Comp* c : cs) {
         std::lock_guard<std::mutex> lk(c->mu);
         if (c->retired.load()) continue;
         c->retired = true;
         c->ended = true;
-        if (c->th.joinable()) joinList.push_back(c);
+        c->chunks.clear();   // what the old service still held is not wanted: its demuxer reaches the end at once
+        c->pos = 0;
         c->cv.notify_all();
     }
     p_->pcv.notify_all();
-    for (Impl::Comp* c : joinList) if (c->th.joinable()) c->th.join();   // the thread is only started under c->mu before retired is set
+    // Join the threads that have finished, without waiting for the others (a service change must not stall): they are joined by a later
+    // change or by stop(). The count stays bounded because a retired thread ends quickly.
+    for (Impl::Comp* c : cs) {
+        bool fin;
+        { std::lock_guard<std::mutex> lk(p_->pmu); fin = c->done; }
+        std::lock_guard<std::mutex> lk(c->mu);   // the thread is only started under c->mu, never after retired is set
+        if (fin && c->retired.load() && c->th.joinable()) c->th.join();
+    }
 }
 
 int Atsc3Remux::read(uint8_t* buf, int size) {
