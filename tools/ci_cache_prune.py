@@ -13,6 +13,8 @@ caches are keyed by their contents). Every cache of a branch that no longer exis
 """
 import argparse, json, re, subprocess, sys
 
+import utils.transport
+import utils.session
 def family(key):
     parts = key.split("-")
     keep = [p for p in parts if not (re.fullmatch(r"[0-9a-f]{12,}", p) or re.fullmatch(r"\d{6,}", p))]
