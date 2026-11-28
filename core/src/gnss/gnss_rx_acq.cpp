@@ -225,7 +225,7 @@ void GnssReceiver::Impl::runSbasAcq(double seconds, double signalNow) {
     }
     if (signalNow < sbasIdleUntil) return;
     sbasAcq.setPlan(gpsAcq.windowCenterHz(), gpsAcq.windowHalfHz(), r % 3 == 2 ? kLongMs : r % 3 == 1 ? 2 * kShortMs : kShortMs);
-    sbasCredit = std::min(sbasCredit + seconds * 1000.0 * (double)acqRate.load() / 2.0, 600.0);
+    sbasCredit = std::min(sbasCredit + seconds * 1000.0 * (double)acqRate.load(), 600.0);
     if (sbasCredit < 8) return;
     std::vector<GnssAcqHit> hits;
     const int used = sbasAcq.work(gpsBand, (int)sbasCredit, [this](int p) { return tracked(p); }, hits);
